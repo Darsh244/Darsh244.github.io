@@ -1,0 +1,897 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Assignment 3</title>
+    <script>
+      MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [
+            ["$$", "$$"],
+            ["\\[", "\\]"],
+          ],
+        },
+      };
+    </script>
+
+    <script
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+    ></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <h1>Assignment 3</h1>
+    <h2>1. Part 1: PCA by Hand</h2>
+    <p>
+      Principal component analysis (PCA) finds the directions along which a
+      centered dataset varies the most. In this part, PCA is applied by hand to
+      a dataset of $N = 5$ examples with $d = 2$ features each, given in Table
+      1. The goal is to find the first principal component and to compute the
+      reconstruction error of the points $(3, 3)$ and $(3, 4)$ when they are
+      represented using only that component.
+    </p>
+    <table class="results">
+      <caption>
+        Table 1: The dataset
+      </caption>
+      <thead>
+        <tr>
+          <th>$n$</th>
+          <th>$x_1$</th>
+          <th>$x_2$</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>$-2$</td>
+          <td>$-1$</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>$-1$</td>
+          <td>$0$</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>$0$</td>
+          <td>$1$</td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td>$1$</td>
+          <td>$2$</td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td>$2$</td>
+          <td>$3$</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>1.1 Centering the Data</h3>
+    <p>
+      PCA is applied to centered data, so we first subtract the sample mean
+      $\hat{\boldsymbol{\mu}}$ from every point, $$\hat{\boldsymbol{\mu}} =
+      \frac{1}{N}\sum_{n=1}^{N}\mathbf{x}_n = \frac{1}{5}\begin{bmatrix} -2 - 1 +
+      0 + 1 + 2 \\ -1 + 0 + 1 + 2 + 3 \end{bmatrix} = \begin{bmatrix} 0 \\ 1
+      \end{bmatrix}$$ Subtracting $\hat{\boldsymbol{\mu}}$ from each point gives
+      the centered data matrix $\tilde{\mathbf{X}}$, with one point per column,
+      $$\tilde{\mathbf{X}} = [\mathbf{x}_1 - \hat{\boldsymbol{\mu}}, \dots,
+      \mathbf{x}_5 - \hat{\boldsymbol{\mu}}] = \begin{bmatrix} -2 & -1 & 0 & 1 & 2
+      \\ -2 & -1 & 0 & 1 & 2 \end{bmatrix}$$ Both rows of $\tilde{\mathbf{X}}$ are
+      identical. This means that every point satisfies $x_2 = x_1 + 1$, so all
+      the points lie exactly on a straight line through the mean, with
+      direction $[1, 1]^T$.
+    </p>
+
+    <h3>1.2 The First Principal Component</h3>
+    <p>
+      The principal components are the normalized eigenvectors $\boldsymbol{\phi}_i$
+      ($\|\boldsymbol{\phi}_i\| = 1$) of the sample covariance matrix
+      $\hat{\Sigma}$, ordered by decreasing eigenvalue $\lambda_1 \ge \lambda_2$.
+      The covariance matrix is $$\hat{\Sigma} =
+      \frac{1}{N-1}\tilde{\mathbf{X}}\tilde{\mathbf{X}}^T$$ Using $N - 1 = 4$ and
+      the sums $\sum_n \tilde{x}_{1n}^2 = \sum_n \tilde{x}_{2n}^2 = \sum_n
+      \tilde{x}_{1n}\tilde{x}_{2n} = 4 + 1 + 0 + 1 + 4 = 10$, we get $$\hat{\Sigma}
+      = \frac{1}{4}\begin{bmatrix} 10 & 10 \\ 10 & 10 \end{bmatrix} =
+      \begin{bmatrix} 2.5 & 2.5 \\ 2.5 & 2.5 \end{bmatrix}$$ (Dividing by $N$
+      instead of $N - 1$ only rescales the eigenvalues and does not change the
+      eigenvectors.) The eigenvalues are the roots of the characteristic
+      equation $$\det(\hat{\Sigma} - \lambda\mathbf{I}) = (2.5 - \lambda)^2 -
+      2.5^2 = \lambda^2 - 5\lambda = \lambda(\lambda - 5) = 0$$ so $\lambda_1 = 5$
+      and $\lambda_2 = 0$.
+    </p>
+    <p>
+      For $\lambda_1 = 5$, the eigenvector satisfies $(\hat{\Sigma} -
+      5\mathbf{I})\boldsymbol{\phi}_1 = \mathbf{0}$, $$\begin{bmatrix} -2.5 & 2.5
+      \\ 2.5 & -2.5 \end{bmatrix}\begin{bmatrix} \phi_{11} \\ \phi_{12}
+      \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix} \implies \phi_{11} =
+      \phi_{12}$$ Normalizing to unit length gives $$\boxed{\boldsymbol{\phi}_1 =
+      \frac{1}{\sqrt{2}}\begin{bmatrix} 1 \\ 1 \end{bmatrix} \approx
+      \begin{bmatrix} 0.707 \\ 0.707 \end{bmatrix}}$$ The vector
+      $-\boldsymbol{\phi}_1$ is equally valid, since the sign of an eigenvector
+      is arbitrary. In the same way, $\lambda_2 = 0$ gives $\phi_{21} =
+      -\phi_{22}$, so $\boldsymbol{\phi}_2 = \frac{1}{\sqrt{2}}[1, -1]^T$.
+    </p>
+    <p>
+      This agrees with the geometry. The first principal component is the
+      direction through the mean that minimizes the orthogonal distance to the
+      data points. All five points lie exactly on the line through
+      $\hat{\boldsymbol{\mu}}$ with direction $[1, 1]^T$, so the orthogonal
+      distance is $0$ for every point. This is also why $\lambda_2 = 0$: there
+      is no variance at all along $\boldsymbol{\phi}_2$.
+    </p>
+
+    <h3>1.3 Reconstruction Error</h3>
+    <h4>1.3.1 Reconstruction from the First Principal Component</h4>
+    <p>
+      To represent a point $\mathbf{x}$ with only the first principal component,
+      we center it with the training mean, project it onto $\boldsymbol{\phi}_1$,
+      and map the result back to the original space, $$y =
+      \boldsymbol{\phi}_1^T(\mathbf{x} - \hat{\boldsymbol{\mu}}), \qquad
+      \hat{\mathbf{x}} = \hat{\boldsymbol{\mu}} + y\,\boldsymbol{\phi}_1$$ where
+      $y$ is the coordinate of the point along the first principal component.
+      The (L2-norm) reconstruction error is then $$e = \|\mathbf{x} -
+      \hat{\mathbf{x}}\|_2$$ Since $d = 2$, the error is exactly the part of
+      $\mathbf{x} - \hat{\boldsymbol{\mu}}$ along the discarded direction
+      $\boldsymbol{\phi}_2$, so it can also be computed as $e =
+      |\boldsymbol{\phi}_2^T(\mathbf{x} - \hat{\boldsymbol{\mu}})|$, which we use
+      as a check.
+    </p>
+
+    <h4>1.3.2 Worked Solutions</h4>
+    <ol>
+      <li>
+        <h5>Point $(3, 3)$</h5>
+        <p>Centering the point gives $\mathbf{x} - \hat{\boldsymbol{\mu}} = [3, 3]^T - [0, 1]^T = [3, 2]^T$. The coordinate along the first principal component is:</p>
+        $$y = \boldsymbol{\phi}_1^T(\mathbf{x} - \hat{\boldsymbol{\mu}}) =
+        \frac{1}{\sqrt{2}}(3 + 2) = \frac{5}{\sqrt{2}} \approx 3.536$$
+        <p>The reconstructed point is:</p>
+        $$\hat{\mathbf{x}} = \begin{bmatrix} 0 \\ 1 \end{bmatrix} +
+        \frac{5}{\sqrt{2}}\cdot\frac{1}{\sqrt{2}}\begin{bmatrix} 1 \\ 1
+        \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \end{bmatrix} + 2.5\begin{bmatrix}
+        1 \\ 1 \end{bmatrix} = \begin{bmatrix} 2.5 \\ 3.5 \end{bmatrix}$$
+        <p>The reconstruction error is:</p>
+        $$e = \|\mathbf{x} - \hat{\mathbf{x}}\|_2 = \left\|\begin{bmatrix} 3 -
+        2.5 \\ 3 - 3.5 \end{bmatrix}\right\|_2 = \sqrt{0.5^2 + (-0.5)^2} =
+        \sqrt{0.5} = \frac{1}{\sqrt{2}} \approx 0.707$$
+        <p>
+          Check: $|\boldsymbol{\phi}_2^T(\mathbf{x} - \hat{\boldsymbol{\mu}})| =
+          \frac{1}{\sqrt{2}}|3 - 2| = \frac{1}{\sqrt{2}}$, which agrees.
+        </p>
+      </li>
+      <li>
+        <h5>Point $(3, 4)$</h5>
+        <p>Centering the point gives $\mathbf{x} - \hat{\boldsymbol{\mu}} = [3, 4]^T - [0, 1]^T = [3, 3]^T$. The coordinate along the first principal component is:</p>
+        $$y = \boldsymbol{\phi}_1^T(\mathbf{x} - \hat{\boldsymbol{\mu}}) =
+        \frac{1}{\sqrt{2}}(3 + 3) = \frac{6}{\sqrt{2}} \approx 4.243$$
+        <p>The reconstructed point is:</p>
+        $$\hat{\mathbf{x}} = \begin{bmatrix} 0 \\ 1 \end{bmatrix} +
+        \frac{6}{\sqrt{2}}\cdot\frac{1}{\sqrt{2}}\begin{bmatrix} 1 \\ 1
+        \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \end{bmatrix} + 3\begin{bmatrix} 1
+        \\ 1 \end{bmatrix} = \begin{bmatrix} 3 \\ 4 \end{bmatrix}$$
+        <p>The reconstruction error is:</p>
+        $$e = \|\mathbf{x} - \hat{\mathbf{x}}\|_2 = \left\|\begin{bmatrix} 3 - 3
+        \\ 4 - 4 \end{bmatrix}\right\|_2 = 0$$
+        <p>
+          Check: $|\boldsymbol{\phi}_2^T(\mathbf{x} - \hat{\boldsymbol{\mu}})| =
+          \frac{1}{\sqrt{2}}|3 - 3| = 0$, which agrees.
+        </p>
+      </li>
+    </ol>
+
+    <p>
+      Table 2 summarizes the results. The point $(3, 4)$
+      satisfies $x_2 = x_1 + 1$, so it lies on the line spanned by the first
+      principal component and is reconstructed exactly. The point $(3, 3)$ is
+      off that line. Its reconstruction is the closest point on the line, and the
+      error $\frac{1}{\sqrt{2}}$ is the distance from $(3, 3)$ to the line $x_1 -
+      x_2 + 1 = 0$, which is $\frac{|3 - 3 + 1|}{\sqrt{2}}$.
+    </p>
+    <table class="results">
+      <caption>
+        Table 2: Reconstruction from the first principal component
+      </caption>
+      <thead>
+        <tr>
+          <th>Point $\mathbf{x}$</th>
+          <th>Coordinate $y$</th>
+          <th>Reconstruction $\hat{\mathbf{x}}$</th>
+          <th>Error $\|\mathbf{x} - \hat{\mathbf{x}}\|_2$</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>$(3, 3)$</td>
+          <td>$5/\sqrt{2} \approx 3.536$</td>
+          <td>$(2.5, 3.5)$</td>
+          <td>$1/\sqrt{2} \approx 0.707$</td>
+        </tr>
+        <tr>
+          <td>$(3, 4)$</td>
+          <td>$6/\sqrt{2} \approx 4.243$</td>
+          <td>$(3, 4)$</td>
+          <td>$0$</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Part 2: Data Visualization</h2>
+    <p>
+      In this part, the Iris dataset is visualized by marginalization, that is,
+      by projecting the data onto a subset of the feature axes and ignoring the
+      other features. We look at one feature, two features and three features,
+      and check whether the three species form clusters in each projection.
+    </p>
+
+    <h3>2.1 The Iris Dataset</h3>
+    <p>
+      The Iris dataset from the UCI repository contains $N = 150$ flowers, 50 of
+      each of three species (setosa, versicolor and virginica). Each flower has
+      $d = 4$ features, all in centimeters: sepal length, sepal width, petal
+      length and petal width. The data is loaded with the <code>fetch_ucirepo</code> function of the
+      <code>ucimlrepo</code> package. Table 3 gives the range of each feature for each
+      species, which is used below to read the plots.
+    </p>
+
+    <pre><code>def load_data():
+    &quot;&quot;&quot;Iris data: 150 samples, 4 features (cm), 3 classes of 50 samples each.&quot;&quot;&quot;
+    iris = fetch_ucirepo(id=53)
+
+    X = iris.data.features.to_numpy()
+    y = iris.data.targets.to_numpy().ravel()
+
+    classes = [&quot;setosa&quot;, &quot;versicolor&quot;, &quot;virginica&quot;]
+    features = [&quot;sepal length&quot;, &quot;sepal width&quot;, &quot;petal length&quot;, &quot;petal width&quot;]
+
+    y = np.unique(y, return_inverse=True)[1]
+
+    return X, y, classes, features</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 3: Range (minimum &ndash; maximum, in cm) of each feature for each
+        species
+      </caption>
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th>Setosa</th>
+          <th>Versicolor</th>
+          <th>Virginica</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Sepal length</td><td>4.3 &ndash; 5.8</td><td>4.9 &ndash; 7.0</td><td>4.9 &ndash; 7.9</td></tr>
+        <tr><td>Sepal width</td><td>2.3 &ndash; 4.4</td><td>2.0 &ndash; 3.4</td><td>2.2 &ndash; 3.8</td></tr>
+        <tr><td>Petal length</td><td>1.0 &ndash; 1.9</td><td>3.0 &ndash; 5.1</td><td>4.5 &ndash; 6.9</td></tr>
+        <tr><td>Petal width</td><td>0.1 &ndash; 0.6</td><td>1.0 &ndash; 1.8</td><td>1.4 &ndash; 2.5</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2.2 Marginalizing onto One Feature</h3>
+    <p>
+      Projecting onto a single feature gives one histogram per feature, with
+      one color for each species. Figure 1 shows the four possible choices.
+    </p>
+
+    <pre><code>def plot_1d(X, y, classes, features):
+    &quot;&quot;&quot;Marginalize onto one feature at a time: one histogram per feature.&quot;&quot;&quot;
+    fig, axes = plt.subplots(2, 2, figsize=(9, 6))
+    for j, ax in enumerate(axes.ravel()):
+        bins = np.linspace(X[:, j].min(), X[:, j].max(), 25)
+        for c in range(3):
+            ax.hist(X[y == c, j], bins=bins, alpha=0.65, color=COLORS[c],
+                    label=classes[c])
+        ax.set_xlabel(f&quot;{features[j]} (cm)&quot;)
+        ax.set_ylabel(&quot;count&quot;)
+    axes[0, 0].legend(fontsize=9)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <figure>
+      <img
+        src="media/iris_1d.png"
+        alt="Histograms of the four Iris features for each species"
+      />
+      <figcaption>
+        Figure 1: Histograms of each of the four features, for each species.
+      </figcaption>
+    </figure>
+
+    <p>
+      Petal length and petal width separate setosa completely from the other two
+      species. The petal length of setosa is between 1.0 and
+      1.9 cm while the other species have at least
+      3.0 cm, and the petal width of setosa is between
+      0.1 and 0.6 cm against at least
+      1.0 cm. These two features also mostly separate
+      versicolor from virginica, but the two species still overlap: between
+      4.5 and 5.1 cm in petal length (the range contains
+      21 versicolor and 16 virginica flowers) and between 1.4
+      and 1.8 cm in petal width (22 versicolor and 16 virginica
+      flowers). The sepal features do not give clusters. The ranges of the three
+      species overlap for both sepal length and sepal width, and sepal width is
+      the worst, since the three histograms lie almost on top of each other.
+    </p>
+
+    <h3>2.3 Marginalizing onto Two Features</h3>
+    <p>
+      For two features, we draw a scatter plot of the data. Figure 2 shows two
+      of the six possible pairs: the two sepal features (left) and the two petal
+      features (right).
+    </p>
+
+    <pre><code>def plot_2d(X, y, classes, features, pairs=((0, 1), (2, 3))):
+    &quot;&quot;&quot;Marginalize onto two features: scatter plots of the chosen pairs.&quot;&quot;&quot;
+    fig, axes = plt.subplots(1, len(pairs), figsize=(11, 4.6))
+    for ax, (i, j) in zip(axes, pairs):
+        for c in range(3):
+            ax.scatter(X[y == c, i], X[y == c, j], s=22, color=COLORS[c],
+                       label=classes[c])
+        ax.set_xlabel(f&quot;{features[i]} (cm)&quot;)
+        ax.set_ylabel(f&quot;{features[j]} (cm)&quot;)
+        ax.grid(alpha=0.3)
+    axes[0].legend(fontsize=9)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <figure>
+      <img
+        src="media/iris_2d.png"
+        alt="Scatter plots of sepal length versus sepal width and petal length versus petal width"
+      />
+      <figcaption>
+        Figure 2: Scatter plots of sepal length versus sepal width (left) and
+        petal length versus petal width (right).
+      </figcaption>
+    </figure>
+
+    <p>
+      In the left plot, setosa forms a group with short and wide sepals, but
+      versicolor and virginica overlap heavily. In the right plot, the three
+      species form three compact clusters along a line. Setosa is far from the
+      other two, and versicolor and virginica are separated, with only a few
+      points near their boundary.
+    </p>
+
+    <h3>2.4 Marginalizing onto Three Features</h3>
+    <p>
+      For three features, we draw a 3D scatter plot. Figure 3 uses sepal length,
+      petal length and petal width.
+    </p>
+
+    <pre><code>def plot_3d(X, y, classes, features, dims=(0, 2, 3)):
+    &quot;&quot;&quot;Marginalize onto three features: a 3-D scatter plot.&quot;&quot;&quot;
+    fig = plt.figure(figsize=(7, 5.5))
+    ax = fig.add_subplot(projection=&quot;3d&quot;)
+    for c in range(3):
+        ax.scatter(*[X[y == c, d] for d in dims], s=22, color=COLORS[c],
+                   label=classes[c])
+    ax.set_xlabel(f&quot;{features[dims[0]]} (cm)&quot;)
+    ax.set_ylabel(f&quot;{features[dims[1]]} (cm)&quot;)
+    ax.set_zlabel(f&quot;{features[dims[2]]} (cm)&quot;)
+    ax.legend(fontsize=9)
+    ax.view_init(elev=18, azim=-60)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <figure>
+      <img
+        src="media/iris_3d.png"
+        alt="3D scatter plot of sepal length, petal length and petal width"
+      />
+      <figcaption>
+        Figure 3: 3D scatter plot of sepal length, petal length and petal width.
+      </figcaption>
+    </figure>
+
+    <p>
+      The species again form three groups. Setosa is far from the other two, and
+      versicolor and virginica are close to each other but mostly separated.
+      Adding sepal length to the two petal features changes the picture very
+      little.
+    </p>
+
+    <h3>2.5 Which Marginalizations Highlight the Classes?</h3>
+    <p>
+      To compare the projections, a linear classifier (linear discriminant
+      analysis) is fitted on each of them and the misclassified flowers are
+      counted (Table 4). This is only a descriptive measure of how well the
+      clusters are separated, since the classifier is evaluated on the same data
+      that it is fitted to.
+    </p>
+
+    <pre><code>def count_errors(X, y, dims):
+    &quot;&quot;&quot;Samples misclassified by a linear classifier fitted on the chosen features.&quot;&quot;&quot;
+    model = LinearDiscriminantAnalysis().fit(X[:, dims], y)
+    return int((model.predict(X[:, dims]) != y).sum())</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 4: Number of the 150 flowers misclassified by a linear classifier
+        fitted on each marginalization
+      </caption>
+      <thead>
+        <tr>
+          <th>Features</th>
+          <th>Number of features</th>
+          <th>Misclassified flowers</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Sepal length</td><td>1</td><td>38</td></tr>
+        <tr><td>Sepal width</td><td>1</td><td>68</td></tr>
+        <tr><td>Petal length</td><td>1</td><td>8</td></tr>
+        <tr><td>Petal width</td><td>1</td><td>6</td></tr>
+        <tr><td>Sepal length and sepal width</td><td>2</td><td>30</td></tr>
+        <tr><td>Petal length and petal width</td><td>2</td><td>6</td></tr>
+        <tr><td>Sepal length, petal length and petal width</td><td>3</td><td>4</td></tr>
+      </tbody>
+    </table>
+
+    <p>
+      Yes, some marginalizations highlight the classification into clusters.
+      Every projection that contains a petal feature does: setosa is completely
+      separated from the other two species, and versicolor and virginica are
+      separated except for a few points near their boundary. The best choice of
+      two features is petal length and petal width (Figure 2, right), which
+      gives three clean clusters and only 6 misclassified flowers.
+      The sepal features alone do not separate the species (Figure 1 and Figure
+      2, left). They can only pick out setosa, and only partly, since its ranges
+      still overlap with the other species. None of the projections onto one or
+      two features separates versicolor from virginica perfectly, and even with
+      three features the two species still touch at their boundary.
+    </p>
+
+    <h2>3. Part 3: PCA</h2>
+    <p>
+      In this part, PCA is applied to the Iris dataset ($N = 150$, $d = 4$) with
+      scikit-learn. The data is then marginalized onto the first principal
+      component, onto the first two, and onto the first three, and the vectors
+      that describe the principal components are given.
+    </p>
+
+    <h3>3.1 Principal Components of the Iris Data</h3>
+    <p>
+      As in Part 1, the principal components $\boldsymbol{\phi}_i$ are the
+      normalized eigenvectors of the sample covariance matrix $\hat{\Sigma}$,
+      ordered by decreasing eigenvalue $\lambda_1 \ge \lambda_2 \ge \lambda_3 \ge
+      \lambda_4$. The PCA of scikit-learn subtracts the mean
+      $\hat{\boldsymbol{\mu}}$ itself, so the data only needs to be passed in as
+      it is. The features are not rescaled, because all four are measured in
+      centimeters. The rows of <code>components_</code> are the vectors
+      $\boldsymbol{\phi}_i^T$, and a point is projected onto the first $k$
+      principal components with $$\mathbf{y} = \mathbf{A}(\mathbf{x} -
+      \hat{\boldsymbol{\mu}}), \qquad \mathbf{A} = [\boldsymbol{\phi}_1, \dots,
+      \boldsymbol{\phi}_k]^T$$ which is what <code>transform</code> computes.
+      Table 5 gives the mean and the principal components, written in the
+      original feature coordinates. The sign of each principal component is
+      arbitrary, since $-\boldsymbol{\phi}_i$ is equally valid.
+    </p>
+
+    <pre><code>def pca_iris(X):
+    &quot;&quot;&quot;PCA of the Iris data. Rows of components_ are the PCs phi_i^T, and
+    transform(X) = (X - mu) A^T gives the coordinates along the PCs.&quot;&quot;&quot;
+    return PCA(n_components=4).fit(X)</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 5: Mean of the data and principal components of the Iris dataset
+        (coordinates in the order sepal length, sepal width, petal length, petal
+        width)
+      </caption>
+      <thead>
+        <tr>
+          <th></th>
+          <th>Sepal length</th>
+          <th>Sepal width</th>
+          <th>Petal length</th>
+          <th>Petal width</th>
+          <th>Eigenvalue $\lambda_i$</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Mean $\hat{\boldsymbol{\mu}}$</td><td>5.8433</td><td>3.0540</td><td>3.7587</td><td>1.1987</td><td></td></tr>
+        <tr><td>$\boldsymbol{\phi}_1$</td><td>0.3616</td><td>-0.0823</td><td>0.8566</td><td>0.3588</td><td>4.2248</td></tr>
+        <tr><td>$\boldsymbol{\phi}_2$</td><td>0.6565</td><td>0.7297</td><td>-0.1758</td><td>-0.0747</td><td>0.2422</td></tr>
+        <tr><td>$\boldsymbol{\phi}_3$</td><td>-0.5810</td><td>0.5964</td><td>0.0725</td><td>0.5491</td><td>0.0785</td></tr>
+        <tr><td>$\boldsymbol{\phi}_4$</td><td>0.3173</td><td>-0.3241</td><td>-0.4797</td><td>0.7511</td><td>0.0237</td></tr>
+      </tbody>
+    </table>
+
+    <p>
+      The first principal component has its largest weight on petal length
+      (0.857), with smaller positive weights on sepal length
+      (0.362) and petal width (0.359), so it measures the overall
+      size of the flower, mainly through its petals. The second principal
+      component is mostly the two sepal features (0.657 and
+      0.730). The eigenvalues drop quickly: $\lambda_1 = 4.225$,
+      while $\lambda_3 = 0.079$ and $\lambda_4 = 0.024$, so the data
+      vary very little along the last two components.
+    </p>
+
+    <h3>3.2 Marginalizing onto the First Principal Component</h3>
+    <p>
+      Figure 4 shows the coordinates $y = \boldsymbol{\phi}_1^T(\mathbf{x} -
+      \hat{\boldsymbol{\mu}})$ of all flowers along the first principal
+      component, with one row of points for each species.
+    </p>
+
+    <pre><code>def plot_pc_1d(Y, y, classes):
+    &quot;&quot;&quot;Marginalize onto the first PC.&quot;&quot;&quot;
+    fig, ax = plt.subplots(figsize=(8, 3.2))
+    for c in range(3):
+        ax.scatter(Y[y == c, 0], np.full((y == c).sum(), c), s=22,
+                   color=COLORS[c], label=classes[c])
+    ax.set_yticks([])
+    ax.set_xlabel(&quot;PC1&quot;)
+    ax.legend(fontsize=9)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <figure>
+      <img
+        src="media/pca_1d.png"
+        alt="Iris data projected onto the first principal component"
+      />
+      <figcaption>
+        Figure 4: Iris data projected onto the first principal component.
+      </figcaption>
+    </figure>
+
+    <p>
+      Setosa is completely separated from the other two species along this
+      single axis. Versicolor and virginica are mostly separated, but they
+      overlap in a range that contains 26 versicolor and 13 virginica flowers.
+      A linear classifier fitted on this coordinate alone misclassifies 10 of
+      the 150 flowers.
+    </p>
+
+    <h3>3.3 Marginalizing onto the First Two Principal Components</h3>
+    <p>
+      Figure 5 shows the coordinates along the first two principal components.
+    </p>
+
+    <pre><code>def plot_pc_2d(Y, y, classes):
+    &quot;&quot;&quot;Marginalize onto the first two PCs.&quot;&quot;&quot;
+    fig, ax = plt.subplots(figsize=(7, 5))
+    for c in range(3):
+        ax.scatter(Y[y == c, 0], Y[y == c, 1], s=22, color=COLORS[c],
+                   label=classes[c])
+    ax.set_xlabel(&quot;PC1&quot;)
+    ax.set_ylabel(&quot;PC2&quot;)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=9)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <figure>
+      <img
+        src="media/pca_2d.png"
+        alt="Iris data projected onto the first two principal components"
+      />
+      <figcaption>
+        Figure 5: Iris data projected onto the first two principal components.
+      </figcaption>
+    </figure>
+
+    <p>
+      The three species form three groups. Setosa is far from the other two,
+      and versicolor and virginica are separated mainly along PC1, with a few
+      points close to their boundary. PC2 helps a little: a linear classifier
+      misclassifies 6 flowers on this projection, against 10 with PC1 alone.
+      This is the same as the best pair of original features in Part 2 (petal
+      length and petal width, 6 misclassified flowers), although PCA was
+      computed without using the species labels.
+    </p>
+
+    <h3>3.4 Marginalizing onto the First Three Principal Components</h3>
+    <p>
+      Figure 6 shows the coordinates along the first three principal
+      components.
+    </p>
+
+    <pre><code>def plot_pc_3d(Y, y, classes):
+    &quot;&quot;&quot;Marginalize onto the first three PCs.&quot;&quot;&quot;
+    fig = plt.figure(figsize=(7, 5.5))
+    ax = fig.add_subplot(projection=&quot;3d&quot;)
+    for c in range(3):
+        ax.scatter(Y[y == c, 0], Y[y == c, 1], Y[y == c, 2], s=22,
+                   color=COLORS[c], label=classes[c])
+    ax.set_xlabel(&quot;PC1&quot;)
+    ax.set_ylabel(&quot;PC2&quot;)
+    ax.set_zlabel(&quot;PC3&quot;)
+    ax.legend(fontsize=9)
+    ax.view_init(elev=18, azim=-60)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <figure>
+      <img
+        src="media/pca_3d.png"
+        alt="Iris data projected onto the first three principal components"
+      />
+      <figcaption>
+        Figure 6: Iris data projected onto the first three principal
+        components.
+      </figcaption>
+    </figure>
+
+    <p>
+      The picture is similar to the two-dimensional one, since the third
+      principal component has a small eigenvalue ($\lambda_3 = 0.079$) and the
+      points are spread over a thin range along PC3. It still helps slightly:
+      a linear classifier misclassifies 2 flowers on this projection, against
+      6 with two components.
+    </p>
+
+    <h2>4. Part 4: Data Compression</h2>
+    <p>
+      PCA compresses the data by keeping only the first $k$ principal
+      components. In this part, we measure how much of the information in the
+      Iris dataset is kept by such a low-dimensional representation, using the
+      view of PCA as maximizing the variance explained by the principal
+      components.
+    </p>
+
+    <h3>4.1 Variance and the Frobenius Norm</h3>
+    <p>
+      Let $\tilde{\mathbf{X}}$ be the centered $d \times N$ data matrix, with
+      one point per column, as in Part 1. The squared Frobenius norm of
+      $\tilde{\mathbf{X}}$ is the sum of the squared distances of all points to
+      the mean, and it is the trace of $\tilde{\mathbf{X}}\tilde{\mathbf{X}}^T$,
+      $$\|\tilde{\mathbf{X}}\|_F^2 = \sum_{n=1}^{N}\|\mathbf{x}_n -
+      \hat{\boldsymbol{\mu}}\|^2 = \text{tr}(\tilde{\mathbf{X}}\tilde{\mathbf{X}}^T)
+      = (N-1)\,\text{tr}(\hat{\Sigma}) = (N-1)\sum_{i=1}^{d}\lambda_i$$ so the
+      total variance of the data is $\sum_i \lambda_i$, the sum of the
+      eigenvalues of $\hat{\Sigma}$. If only the first $k$ principal components
+      are kept, every point is reconstructed as $\hat{\mathbf{x}}_n =
+      \hat{\boldsymbol{\mu}} + \mathbf{A}^T\mathbf{A}(\mathbf{x}_n -
+      \hat{\boldsymbol{\mu}})$, where $\mathbf{A} = [\boldsymbol{\phi}_1, \dots,
+      \boldsymbol{\phi}_k]^T$, and the reconstructed centered data matrix is
+      $\tilde{\mathbf{X}}_k = \mathbf{A}^T\mathbf{A}\tilde{\mathbf{X}}$. What is
+      lost is the part of the data along the discarded principal components, so
+      $$\|\tilde{\mathbf{X}} - \tilde{\mathbf{X}}_k\|_F^2 =
+      \sum_{i=k+1}^{d}\|\boldsymbol{\phi}_i^T\tilde{\mathbf{X}}\|^2 =
+      \sum_{i=k+1}^{d}\boldsymbol{\phi}_i^T\tilde{\mathbf{X}}\tilde{\mathbf{X}}^T\boldsymbol{\phi}_i
+      = (N-1)\sum_{i=k+1}^{d}\lambda_i$$ The fraction of the variance explained
+      by the first $k$ principal components is therefore $$R_k =
+      \frac{\sum_{i=1}^{k}\lambda_i}{\sum_{i=1}^{d}\lambda_i} = 1 -
+      \frac{\|\tilde{\mathbf{X}} - \tilde{\mathbf{X}}_k\|_F^2}{\|\tilde{\mathbf{X}}\|_F^2}$$
+    </p>
+
+    <pre><code>def variance_explained(X, pca):
+    &quot;&quot;&quot;Fraction of the variance explained by the first k PCs (k = 1..4),
+    from the eigenvalues and from the Frobenius norm of the residual.&quot;&quot;&quot;
+    Xc = (X - X.mean(axis=0)).T                  # centered d x N data matrix
+    lam = pca.explained_variance_                # eigenvalues of Sigma
+    ratio = lam / lam.sum()
+    frob = []
+    for k in range(1, 5):
+        A = pca.components_[:k]                  # k x d, rows are phi_i^T
+        Xk = A.T @ (A @ Xc)                      # reconstruction from k PCs
+        frob.append(1 - np.linalg.norm(Xc - Xk) ** 2 / np.linalg.norm(Xc) ** 2)
+    return ratio, np.cumsum(ratio), np.array(frob)</code></pre>
+
+    <p>
+      The function <code>variance_explained</code> computes $R_k$ in both ways,
+      from the eigenvalues and from the Frobenius norm of the reconstruction
+      error, and Table 6 shows that the two agree. For the Iris data, $N = 150$,
+      $\sum_i \lambda_i = 4.5693$ and $\|\tilde{\mathbf{X}}\|_F^2 =
+      680.82 = (N-1)\sum_i\lambda_i$.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 6: Variance explained by the principal components of the Iris
+        dataset
+      </caption>
+      <thead>
+        <tr>
+          <th>$k$</th>
+          <th>Eigenvalue $\lambda_k$</th>
+          <th>Variance of PC $k$ ($\lambda_k / \sum_i\lambda_i$)</th>
+          <th>Cumulative $R_k$ (eigenvalues)</th>
+          <th>Cumulative $R_k$ (Frobenius norm)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>4.2248</td><td>92.46%</td><td>92.46%</td><td>92.46%</td></tr>
+        <tr><td>2</td><td>0.2422</td><td>5.30%</td><td>97.76%</td><td>97.76%</td></tr>
+        <tr><td>3</td><td>0.0785</td><td>1.72%</td><td>99.48%</td><td>99.48%</td></tr>
+        <tr><td>4</td><td>0.0237</td><td>0.52%</td><td>100.00%</td><td>100.00%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>4.2 Variance Explained by the Two-Dimensional Representation</h3>
+    <p>
+      The two-dimensional representation of Part 3 keeps the first two
+      principal components, so $$R_2 = \frac{\lambda_1 + \lambda_2}{\sum_i
+      \lambda_i} = \frac{4.2248 + 0.2422}{4.5693} = 97.76\%$$ The same value is
+      obtained from the Frobenius norm. The reconstruction error is
+      $\|\tilde{\mathbf{X}} - \tilde{\mathbf{X}}_2\|_F^2 = (N-1)(\lambda_3 +
+      \lambda_4) = 15.23$, and $1 - \frac{15.23}{680.82} = 97.76\%$.
+      <strong>The two-dimensional representation explains 97.76% of the
+      variance</strong>, so only 2.24% of the information is lost when the
+      4 features are reduced to 2.
+    </p>
+
+    <h3>4.3 Number of Principal Components for 50% of the Variance</h3>
+    <p>
+      The first principal component alone explains $R_1 = \frac{4.2248}{4.5693}
+      = 92.46\%$ of the variance, which is already more than $50\%$. <strong>Only
+      one principal component is required</strong> to explain $50\%$ of the
+      variance in the data.
+    </p>
+
+    <h2>5. Part 5: Non-linear Components</h2>
+    <p>
+      PCA is a linear method, so it can only capture structure that is close to
+      a flat subspace. Since related plants tend to share similar traits, the
+      plants might instead lie on a curved low-dimensional manifold, and the
+      Euclidean distance between very different plants would then not be
+      meaningful. ISOMAP addresses this by replacing the Euclidean distance by
+      an approximate geodesic distance. In this part, ISOMAP with 3 nearest
+      neighbours is applied to the Iris dataset and compared with PCA.
+    </p>
+
+    <h3>5.1 ISOMAP with 3 Nearest Neighbours</h3>
+    <p>
+      ISOMAP of scikit-learn works in three steps. First, a graph is built in
+      which every point is connected to its $k = 3$ nearest neighbours, with
+      the Euclidean distance as the length of each edge. Second, the geodesic
+      distance between every pair of points is the length of the shortest path
+      between them through this graph. Third, the points are embedded in 2
+      dimensions with MDS so that their distances match the geodesic distances
+      as well as possible. In scikit-learn this last step is the classical MDS
+      solution, an eigendecomposition of the centered matrix of squared
+      geodesic distances, so no gradient descent is needed.
+    </p>
+
+    <pre><code>def isomap_iris(X, n_neighbors=3):
+    &quot;&quot;&quot;Isomap: k-nearest-neighbour graph -&gt; geodesic distances -&gt; 2-D MDS.&quot;&quot;&quot;
+    return Isomap(n_neighbors=n_neighbors, n_components=2).fit_transform(X)
+
+
+def graph_components(X, n_neighbors=3):
+    &quot;&quot;&quot;Number of connected components of the k-nearest-neighbour graph.&quot;&quot;&quot;
+    graph = kneighbors_graph(X, n_neighbors)
+    return connected_components(graph, directed=False)</code></pre>
+
+    <p>
+      With $k = 3$, the nearest-neighbour graph of the Iris data is not
+      connected: it has 2 connected components, one with the 50 setosa
+      plants and one with the 100 other plants, since setosa is far from the
+      other two species. No path exists between the components, so
+      scikit-learn gives a warning and completes the graph by adding edges
+      between the components, so that all geodesic distances are finite. The
+      distances between setosa and the other species therefore depend on these
+      added edges. Figure 7 shows the result next to the PCA of Part 3.
+    </p>
+
+    <figure>
+      <img
+        src="media/isomap_vs_pca.png"
+        alt="Iris data in two dimensions with PCA (left) and ISOMAP with 3 nearest neighbours (right)"
+      />
+      <figcaption>
+        Figure 7: Iris data in two dimensions with PCA (left) and ISOMAP with 3
+        nearest neighbours (right).
+      </figcaption>
+    </figure>
+
+    <p>
+      In the ISOMAP plot, setosa collapses into a very tight group that is far
+      from the others. Versicolor and virginica are stretched into thin curved
+      branches that come close to each other near the middle of the plot, where
+      the two species touch. In the PCA plot, the three species form three
+      broader groups, and versicolor and virginica are separated except for
+      points near their boundary.
+    </p>
+
+    <h3>5.2 Comparison with PCA</h3>
+    <p>
+      The two methods are compared with data compression criteria and with the
+      ability to classify the data. For PCA, compression is measured by the
+      variance explained by the two components (Part 4), and the data can be
+      reconstructed from them. These are not defined for ISOMAP, so two
+      measures that apply to both methods are used. The first is the
+      correlation between the pairwise Euclidean distances in the original
+      4-dimensional space and in the 2-dimensional embedding. The second is the
+      trustworthiness, which measures how many of the 5 nearest neighbours of a
+      point in the embedding are also among its nearest neighbours in the
+      original space (1 means that the neighbourhoods are perfectly preserved).
+      The ability to classify is measured with the accuracy of a 5-nearest
+      neighbour classifier and of a linear discriminant analysis (LDA)
+      classifier on the 2-dimensional coordinates, using 5-fold stratified
+      cross-validation, and with the silhouette score of the three species
+      (higher means more compact and better separated groups). Both embeddings
+      are computed from all 150 points without using the species labels.
+    </p>
+
+    <pre><code>def embedding_scores(X, Y, y):
+    &quot;&quot;&quot;Compression and classification criteria for a 2-D embedding Y of X.&quot;&quot;&quot;
+    cv = StratifiedKFold(5, shuffle=True, random_state=0)
+    return {
+        &quot;distance correlation&quot;: pearsonr(pdist(X), pdist(Y))[0],
+        &quot;trustworthiness&quot;: trustworthiness(X, Y, n_neighbors=5),
+        &quot;5-NN accuracy&quot;: cross_val_score(KNeighborsClassifier(5), Y, y, cv=cv).mean(),
+        &quot;LDA accuracy&quot;: cross_val_score(LinearDiscriminantAnalysis(), Y, y, cv=cv).mean(),
+        &quot;silhouette&quot;: silhouette_score(Y, y),
+    }
+
+
+def plot_embeddings(Y_pca, Y_iso, y, classes):
+    &quot;&quot;&quot;PCA (left) and Isomap with 3 nearest neighbours (right).&quot;&quot;&quot;
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6))
+    for ax, Y, title in ((axes[0], Y_pca, &quot;PCA (first two PCs)&quot;),
+                         (axes[1], Y_iso, &quot;Isomap (3 nearest neighbours)&quot;)):
+        for c in range(3):
+            ax.scatter(Y[y == c, 0], Y[y == c, 1], s=22, color=COLORS[c],
+                       label=classes[c])
+        ax.set_title(title)
+        ax.set_xlabel(&quot;component 1&quot;)
+        ax.set_ylabel(&quot;component 2&quot;)
+        ax.grid(alpha=0.3)
+    axes[0].legend(fontsize=9)
+    fig.tight_layout()
+    return fig</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 7: Comparison of the 2-dimensional representations of PCA and
+        ISOMAP (3 nearest neighbours)
+      </caption>
+      <thead>
+        <tr>
+          <th>Criterion</th>
+          <th>PCA</th>
+          <th>ISOMAP</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Variance explained (compression)</td><td>97.76%</td><td>not defined</td></tr>
+        <tr><td>Correlation of pairwise distances (compression)</td><td>0.998</td><td>0.977</td></tr>
+        <tr><td>Trustworthiness, 5 neighbours (compression)</td><td>0.979</td><td>0.935</td></tr>
+        <tr><td>5-NN accuracy (classification)</td><td>96.0%</td><td>92.7%</td></tr>
+        <tr><td>LDA accuracy (classification)</td><td>95.3%</td><td>90.0%</td></tr>
+        <tr><td>Silhouette score (classification)</td><td>0.534</td><td>0.559</td></tr>
+      </tbody>
+    </table>
+
+    <p>
+      PCA is preferable for the Iris dataset. It is better on both compression
+      criteria: it preserves the pairwise distances better (0.998 against
+      0.977) and the neighbourhoods better (0.979 against 0.935), and it keeps
+      97.76% of the variance. It also classifies better: with the PCA
+      coordinates, the 5-NN accuracy is 96.0% and the LDA accuracy is 95.3%,
+      against 92.7% and 90.0% with ISOMAP. The only criterion in favour of
+      ISOMAP is the silhouette score (0.559 against 0.534), which is higher,
+      most likely because ISOMAP squeezes setosa into a very tight group, but this does not
+      help it classify the species better.
+    </p>
+    <p>
+      There are two reasons. First, the Iris data are close to linear: two
+      principal components already keep 97.76% of the variance, so there is no
+      strongly curved manifold to unfold. Second, a graph with 3 neighbours is a
+      poor approximation of the geodesic distances. It is not even connected,
+      and the shortest paths through such a sparse graph follow the points one
+      by one, which is a likely reason for the thin branches in Figure 7. The conclusion does
+      not depend on this choice of $k$: with 5, 10 and 20 neighbours the 5-NN
+      accuracy of ISOMAP is 94.7%, 93.3% and 96.0%, never above the 96.0% of
+      PCA. PCA also gives interpretable axes (Table 5), a measure of the
+      information that is lost, a reconstruction of the data, and a simple
+      linear projection of new points, $\mathbf{y} = \mathbf{A}(\mathbf{x} -
+      \hat{\boldsymbol{\mu}})$. ISOMAP would be preferable for data that lie on
+      a clearly curved manifold, which is not the case here.
+    </p>
+  </body>
+</html>
