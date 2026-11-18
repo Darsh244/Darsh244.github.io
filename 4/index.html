@@ -1,0 +1,415 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Assignment 4</title>
+    <script>
+      MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [
+            ["$$", "$$"],
+            ["\\[", "\\]"],
+          ],
+        },
+      };
+    </script>
+
+    <script
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+    ></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <h1>Assignment 4</h1>
+    <h2>1. Part 1: Naive Bayes Sentiment Classification</h2>
+    <p>
+      In this assignment, a Naive Bayes classifier is implemented from scratch
+      and used to classify customer reviews as positive or negative. The data
+      is a collection of 11,914 reviews from six topics (books, camera, dvd,
+      health, music and software). Each review is one line of the data file,
+      already split into lowercased words, and has a polarity label, <code>pos</code>
+      or <code>neg</code>. Only numpy and the Python standard library are used
+      for the classifier.
+    </p>
+
+    <h3>1.1 Reading the Data</h3>
+    <p>
+      The first 80% of the reviews are used for training and the remaining
+      reviews for evaluation (Table 1). The classes are almost balanced, so
+      always answering <code>neg</code> on the evaluation set gives an accuracy
+      of 51.62%. This is the baseline that the classifier has to beat.
+    </p>
+
+    <pre><code>def read_documents(doc_file):
+    &quot;&quot;&quot;One review per line: topic, polarity, document id, then the words.&quot;&quot;&quot;
+    docs = []
+    labels = []
+    with open(doc_file, encoding=&quot;utf-8&quot;) as f:
+        for line in f:
+            words = line.strip().split()
+            docs.append(words[3:])
+            labels.append(words[1])
+    return docs, labels</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 1: Number of reviews in the training and evaluation sets
+      </caption>
+      <thead>
+        <tr>
+          <th>Set</th>
+          <th>Reviews</th>
+          <th>Positive</th>
+          <th>Negative</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Training</td><td>9,531</td><td>4,847</td><td>4,684</td></tr>
+        <tr><td>Evaluation</td><td>2,383</td><td>1,153</td><td>1,230</td></tr>
+      </tbody>
+    </table>
+
+    <h3>1.2 The Naive Bayes Model</h3>
+    <p>
+      A review $d$ is a list of words $w_1, \dots, w_n$, and $c$ is a class
+      (<code>pos</code> or <code>neg</code>). The Naive Bayes model assumes that
+      the words are independent given the class, so $P(d \mid c) =
+      \prod_{i=1}^{n}P(w_i \mid c)$. The probability of observing the words of
+      the review together with the label is then $P(d, c) = P(c)\prod_{i}P(w_i
+      \mid c)$. To avoid numeric underflow, we work with logarithms, so that the
+      product becomes a sum, $$\log P(d, c) = \log P(c) + \sum_{i=1}^{n}\log
+      P(w_i \mid c) \tag{1}$$ and a review is assigned to the class with the
+      highest score, $$\hat{c} = \arg\max_{c}\, \log P(d, c) \tag{2}$$ which is
+      also the class with the highest posterior $P(c \mid d)$, since $P(d)$ is
+      the same for all classes.
+    </p>
+    <p>
+      The probabilities are estimated from the training set. With $N_c$ the
+      number of training reviews of class $c$ out of $N$, $n_{w,c}$ the number
+      of times the word $w$ occurs in the reviews of class $c$, and $V$ the set
+      of words of the training set ($|V|$ = 52,392), $$P(c) = \frac{N_c}{N},
+      \qquad P(w \mid c) = \frac{n_{w,c} + \alpha}{\sum_{w' \in V}n_{w',c} +
+      \alpha|V|} \tag{3}$$ The parameter $\alpha > 0$ is the smoothing
+      parameter. Without smoothing ($\alpha = 0$), a word that never occurs in
+      the training reviews of a class would give $P(w \mid c) = 0$ and make the
+      whole product zero. A word that does not occur in the training set at all
+      is not in $V$, and it is ignored when a review is scored.
+    </p>
+
+    <h3>1.3 Estimating the Parameters</h3>
+    <p>
+      The function <code>train_nb</code> counts the words of each class and
+      returns the log probabilities of equation (3). The classes are not
+      hard-coded: they are read from the labels.
+    </p>
+
+    <pre><code>def train_nb(documents, labels, alpha=1.0):
+    &quot;&quot;&quot;Estimate log P(c) and log P(w | c) with add-alpha smoothing.&quot;&quot;&quot;
+    classes = sorted(set(labels))
+    doc_counts = Counter(labels)                       # number of documents per class
+    word_counts = {c: Counter() for c in classes}      # word frequencies per class
+    for doc, c in zip(documents, labels):
+        word_counts[c].update(doc)
+    vocab = set()
+    for c in classes:
+        vocab.update(word_counts[c])
+
+    log_prior = {c: np.log(doc_counts[c] / len(labels)) for c in classes}
+    log_likelihood = {}
+    for c in classes:
+        total = sum(word_counts[c].values()) + alpha * len(vocab)
+        log_likelihood[c] = {w: np.log((word_counts[c][w] + alpha) / total)
+                             for w in vocab}
+    return {&quot;classes&quot;: classes, &quot;vocab&quot;: vocab,
+            &quot;log_prior&quot;: log_prior, &quot;log_likelihood&quot;: log_likelihood}</code></pre>
+
+    <p>
+      The smoothing parameter is chosen on a development set, so that the
+      evaluation set plays no role in this choice. The last 20% of the training
+      reviews form the development set, and the classifier is trained on the
+      first 80%. Table 2 gives the accuracy on the development set for several
+      values of $\alpha$. The accuracy is best for $\alpha = 20$
+      (79.92%) and we use this value in the rest of this report. The
+      final model is then trained on the complete training set.
+    </p>
+
+    <pre><code>def choose_alpha(train_docs, train_labels, alphas):
+    &quot;&quot;&quot;Pick the smoothing parameter on a development set (the last 20% of the
+    training documents); the evaluation set is not used.&quot;&quot;&quot;
+    dev_point = int(0.80 * len(train_docs))
+    scores = {}
+    for alpha in alphas:
+        model = train_nb(train_docs[:dev_point], train_labels[:dev_point], alpha)
+        guesses = classify_documents(train_docs[dev_point:], model)
+        scores[alpha] = accuracy(train_labels[dev_point:], guesses)
+    return max(scores, key=scores.get), scores</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 2: Accuracy on the development set for different values of the
+        smoothing parameter $\alpha$
+      </caption>
+      <thead>
+        <tr>
+          <th>$\alpha$</th>
+          <th>Development accuracy</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>$0.01$</td><td>75.67%</td></tr>
+        <tr><td>$0.1$</td><td>77.40%</td></tr>
+        <tr><td>$0.5$</td><td>78.50%</td></tr>
+        <tr><td>$1$</td><td>78.66%</td></tr>
+        <tr><td>$2$</td><td>79.13%</td></tr>
+        <tr><td>$5$</td><td>79.44%</td></tr>
+        <tr><td>$10$</td><td>79.86%</td></tr>
+        <tr><td>$20$</td><td>79.92% (selected)</td></tr>
+        <tr><td>$50$</td><td>78.87%</td></tr>
+        <tr><td>$100$</td><td>78.13%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>1.4 Classifying New Documents</h3>
+    <p>
+      The function <code>score_doc_label</code> computes equation (1) for a
+      review and a label, <code>classify_nb</code> returns the label with the
+      highest score as in equation (2), <code>classify_documents</code> applies
+      it to a list of reviews, and <code>accuracy</code> is the number of
+      correctly classified reviews divided by the total number.
+    </p>
+
+    <pre><code>def score_doc_label(document, label, model):
+    &quot;&quot;&quot;log P(document, label) = log P(label) + sum of log P(w | label).
+    Words that do not occur in the training data are ignored.&quot;&quot;&quot;
+    score = model[&quot;log_prior&quot;][label]
+    for w in document:
+        if w in model[&quot;vocab&quot;]:
+            score += model[&quot;log_likelihood&quot;][label][w]
+    return score
+
+
+def classify_nb(document, model):
+    &quot;&quot;&quot;Return the label with the highest score.&quot;&quot;&quot;
+    return max(model[&quot;classes&quot;], key=lambda c: score_doc_label(document, c, model))
+
+
+def classify_documents(docs, model):
+    &quot;&quot;&quot;Predicted labels for a list of documents.&quot;&quot;&quot;
+    return [classify_nb(doc, model) for doc in docs]
+
+
+def accuracy(true_labels, guessed_labels):
+    &quot;&quot;&quot;Number of correctly classified documents divided by the total number.&quot;&quot;&quot;
+    correct = sum(t == g for t, g in zip(true_labels, guessed_labels))
+    return correct / len(true_labels)</code></pre>
+
+    <h4>1.4.1 Sanity Checks</h4>
+    <p>
+      <strong>Sanity check 1.</strong> Table 3 gives $P(d, c)$, obtained with
+      <code>np.exp</code> of the score, for the reviews that consist of only the
+      word "great" and only the word "bad". With the selected $\alpha =
+      20$, the positive review with the word "great" has a higher
+      probability than the negative one, and for "bad" the negative review has
+      the higher probability, as expected. The size of the probabilities depends
+      on $\alpha$. With add-one smoothing ($\alpha = 1$), the probability of the
+      positive review "great" is 0.00132, which is in the range
+      0.001&ndash;0.002 that we expect.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 3: Probability $P(d, c)$ of one-word reviews, for the selected
+        $\alpha$ and for $\alpha = 1$
+      </caption>
+      <thead>
+        <tr>
+          <th rowspan="2">Review</th>
+          <th colspan="2">$\alpha = 20$</th>
+          <th colspan="2">$\alpha = 1$</th>
+        </tr>
+        <tr>
+          <th>pos</th>
+          <th>neg</th>
+          <th>pos</th>
+          <th>neg</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>"great"</td><td>0.00058</td><td>0.00024</td><td>0.00132</td><td>0.00053</td></tr>
+        <tr><td>"bad"</td><td>0.00008</td><td>0.00020</td><td>0.00017</td><td>0.00045</td></tr>
+      </tbody>
+    </table>
+
+    <p>
+      <strong>Sanity check 2.</strong> The review <code>['a', 'top-quality',
+      'performance']</code> is scored without any problem. The word
+      "top-quality" does not occur in the training set, so it is ignored, and
+      the log scores are -14.370 for <code>pos</code> and -14.992 for
+      <code>neg</code>. We also checked a few very short reviews:
+      "excellent" is classified as pos, "terrible" as neg and "not
+      good" as neg.
+    </p>
+
+    <h3>1.5 Evaluation</h3>
+    <p>
+      The classifier is applied to the 2,383 evaluation reviews. <strong>The
+      accuracy is 80.61%</strong> (1,921 of 2,383 reviews). Since the
+      evaluation set is finite, this number is uncertain. With the normal
+      approximation of the binomial distribution, the 95% confidence interval is
+      79.03% &ndash; 82.20%, which is far above the baseline of 51.62%.
+      For reference, add-one smoothing ($\alpha = 1$) gives 81.54% on the
+      same reviews, so the result does not depend strongly on $\alpha$.
+    </p>
+    <p>
+      Table 4 shows the confusion matrix. The classifier is better at
+      recognizing negative reviews (84.23% of them are found) than positive
+      reviews (76.76%), and it predicts <code>neg</code> more often than
+      the true number of negative reviews (1,304 against 1,230).
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 4: Confusion matrix on the evaluation set
+      </caption>
+      <thead>
+        <tr>
+          <th>True label</th>
+          <th>Predicted pos</th>
+          <th>Predicted neg</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>pos</td><td>885</td><td>268</td></tr>
+        <tr><td>neg</td><td>194</td><td>1,036</td></tr>
+      </tbody>
+    </table>
+
+    <h3>1.6 Error Analysis</h3>
+    <p>
+      The classifier makes 462 errors on the evaluation set. To understand
+      them, we look at short misclassified reviews for which the score is the
+      most strongly in the wrong direction. The margin of a review is the
+      score of the guessed label minus the score of the true label. To see
+      which words are responsible, we use the log ratio $\ell(w) = \log P(w
+      \mid \texttt{pos}) - \log P(w \mid \texttt{neg})$, where a positive value
+      is evidence for <code>pos</code> and a negative value is evidence for
+      <code>neg</code>. Table 5 shows six of the eight such reviews with at
+      most 40 words.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 5: Short misclassified reviews with the largest margins
+      </caption>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>True</th>
+          <th>Guess</th>
+          <th>Margin</th>
+          <th>Review</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>pos</td><td>neg</td><td>5.05</td><td>i bought zonealarm internet security suite for the included zonealarm pro firewall ( it cost much less that way ) . if i did n&#x27;t already have norton antivirus , i &#x27;d use the antivirus , too</td></tr>
+        <tr><td>2</td><td>pos</td><td>neg</td><td>2.88</td><td>this movie is a reallllllllllllly scary movie . the only part i did n&#x27;t like was that pervert mikks in the beginning . be warned of grossness . that is all i need to say</td></tr>
+        <tr><td>3</td><td>neg</td><td>pos</td><td>2.49</td><td>boy , this is way too much to pay for a hood on this lens . it &#x27;s a great a lens , but this is hardly worth the price</td></tr>
+        <tr><td>4</td><td>neg</td><td>pos</td><td>2.47</td><td>was not impressed . narrow scoped , personal reflections , applications limited . i also read the male companion book wild at heart and was also not impressed</td></tr>
+        <tr><td>5</td><td>neg</td><td>pos</td><td>2.25</td><td>this cd is awesome from beginning to end . i really enjoy listening to this type of music . this cd is a must have .</td></tr>
+        <tr><td>6</td><td>pos</td><td>neg</td><td>2.24</td><td>excellent service , and the product worked extremely well . the only criticism i would have is the cost of postage . it was ridiculous , the product came in a big parcel , and inside was a dvd .</td></tr>
+      </tbody>
+    </table>
+
+    <ol>
+      <li>
+        <h5>Review 1: no sentiment words</h5>
+        <p>
+          The review is positive, but it contains almost no sentiment words.
+          The classifier is driven by the product names and by function words:
+          "norton" (−1.11) and "zonealarm" (−0.54) are the
+          strongest evidence for <code>neg</code>, together with "did"
+          (−0.47), while the positive evidence is weak ("included",
+          +0.52). The opinion is only implied by "it cost much less
+          that way".
+        </p>
+      </li>
+      <li>
+        <h5>Review 2: unseen and domain-specific words</h5>
+        <p>
+          The reviewer likes this scary movie, but the words that decide are
+          "warned" (−0.59), "did" (−0.47) and "n't" (−0.38). The
+          words "grossness", "mikks" and "reallllllllllllly" do not occur in the
+          training set, so they are ignored, including the intensifier that
+          carries the enthusiasm. The model learns the polarity of words over
+          all topics, while in a horror movie review words such as "scary" or
+          "warned" are not a complaint.
+        </p>
+      </li>
+      <li>
+        <h5>Review 3: contrast and negation</h5>
+        <p>
+          The review says the lens is great but the hood is hardly worth the
+          price. The word "great" (+0.87), the topic word "lens"
+          (+0.80) and "price" (+0.59) count as evidence for
+          <code>pos</code>, and they outweigh "pay" (−0.74), "hardly"
+          (−0.57) and "too" (−0.29). A bag of words does not know
+          that "but" shifts the focus, or that "hardly" reverses the meaning of
+          "worth", and the word "lens" is a positive indicator only because of
+          a correlation in the training reviews.
+        </p>
+      </li>
+      <li>
+        <h5>Review 4: negation</h5>
+        <p>
+          The reviewer is "not impressed", twice. The word "impressed" is
+          positive evidence (+0.72) and "not" is only weakly negative
+          (−0.44), so the negation is not understood. The words of the book
+          title, "wild at heart" and "male companion", add positive evidence
+          ("heart", +0.83; "companion", +0.48).
+        </p>
+      </li>
+      <li>
+        <h5>Review 5: a probable labelling error</h5>
+        <p>
+          The text is clearly positive: "awesome" (+0.93), "enjoy"
+          (+0.68) and "must have". The label <code>neg</code> is probably
+          wrong, so here the classifier is most likely right and the error is
+          in the data.
+        </p>
+      </li>
+      <li>
+        <h5>Review 6: mixed review</h5>
+        <p>
+          The reviewer praises the service and the product, and then criticizes
+          the cost of the postage. The word "ridiculous" (−1.24) and
+          the topic word "service" (−0.97), which is mostly used in
+          complaints, outweigh "excellent" (+1.35) and "well"
+          (+0.44).
+        </p>
+      </li>
+    </ol>
+
+    <p>
+      The largest margins do not come from short reviews. The 10 largest
+      margins all belong to reviews of at least 137 words, and the
+      largest one (77.12) is a 2,644-word review of a camera. In
+      equation (1) every word adds its evidence, so the scores of long reviews
+      are very far apart, even when the review is wrong. This long review
+      describes the features that the camera promised in many neutral or
+      positive words, and gives its verdict in a single sentence ("sadly, the
+      camera is not up to filling this role"). The independence assumption
+      makes the classifier overconfident for long reviews, since the words of a
+      review are not independent.
+    </p>
+    <p>
+      In summary, the errors come from reviews without clear sentiment words,
+      from negation and contrast, which a bag of words cannot represent, from
+      mixed reviews, from words whose polarity depends on the topic, and from
+      labels that look wrong.
+    </p>
+  </body>
+</html>
