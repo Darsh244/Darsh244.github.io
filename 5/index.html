@@ -1,0 +1,962 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Assignment 5</title>
+    <script>
+      MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [
+            ["$$", "$$"],
+            ["\\[", "\\]"],
+          ],
+        },
+      };
+    </script>
+
+    <script
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+    ></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <h1>Assignment 5</h1>
+    <h2>1. Problem 1: Value Iteration in simple_rl</h2>
+    <p>
+      In this problem, the value iteration demo of the simple_rl library is used
+      to study value iteration (VI) on a gridworld MDP. We look at how the
+      discount factor $\gamma$ and the convergence threshold $\delta$ change the
+      policy and the number of iterations, at what happens when the goal cannot
+      be reached, and at how the running time of VI grows with the size of the
+      gridworld.
+    </p>
+
+    <h3>1.1 The Gridworld and Value Iteration</h3>
+    <p>
+      The gridworld is made of cells $(x, y)$, numbered from $1$ with $(1, 1)$
+      at the bottom left. The agent chooses one of the actions up, down, left
+      and right. It moves as intended with probability $0.95$ and slips with
+      probability $0.05$. Moving into a wall or out of the grid leaves the agent
+      where it is. Every move into a normal cell has a reward of $-0.1$, the
+      goal has a reward of $+1$ and the lava has a reward of $-1$. The goal and
+      the lava are terminal states. Unless stated otherwise, we use the default
+      values of the demo, $\gamma = 0.95$, $\delta = 0.0001$ and at most 500
+      iterations.
+    </p>
+    <p>
+      Value iteration updates the value of every state with the Bellman backup
+      $$V_k(s) = \max_a \sum_{s'}P(s' \mid s, a)\left(R(s, a, s') + \gamma
+      V_{k-1}(s')\right)$$ and stops when the largest change of a value in one
+      iteration is at most $\delta$, or after 500 iterations. The policy is the
+      action that gives the maximum in the backup. Two details of the library
+      are useful to know. First, $P(s' \mid s, a)$ is not computed exactly: the
+      library estimates it by calling the transition function 1000 times for
+      every state and action, so the results can change slightly between two
+      runs. Second, the values are updated in place during an iteration, so a
+      change can travel through several cells in a single iteration. The number
+      of iterations reported below is the number of history frames printed by
+      the demo.
+    </p>
+    <p>
+      The demo shows each iteration in a window that needs key presses, so we
+      reproduce its steps in the script <code>vi_gridworld.py</code>. It builds
+      the same MDP, runs the same <code>ValueIteration</code> class, and saves
+      the picture that the demo draws instead of showing it.
+    </p>
+
+    <pre><code>def generate_MDP(width, height, init_loc, goal_locs, lava_locs, gamma, walls,
+                 slip_prob=0.05):
+    &quot;&quot;&quot;Same MDP as value_iteration_update_viz_example.py.&quot;&quot;&quot;
+    return GridWorldMDP(width=width, height=height, init_loc=init_loc,
+                        goal_locs=goal_locs, lava_locs=lava_locs, gamma=gamma,
+                        walls=walls, slip_prob=slip_prob,
+                        lava_cost=1.0, step_cost=0.1)
+
+
+def run_vi(mdp, delta=0.0001, max_iter=500):
+    &quot;&quot;&quot;Run VI exactly as the demo does and time it.&quot;&quot;&quot;
+    start = time.time()
+    vi = ValueIteration(mdp, max_iterations=max_iter, delta=delta)
+    n_iter, _, q_acts, values = vi.run_vi_histories()
+    seconds = time.time() - start
+    return {&quot;vi&quot;: vi, &quot;iterations&quot;: n_iter, &quot;seconds&quot;: seconds,
+            &quot;q_acts&quot;: q_acts[-1], &quot;values&quot;: values[-1], &quot;value_history&quot;: values}
+
+
+def screenshot(mdp, q_acts, values, path):
+    &quot;&quot;&quot;Save the policy and values that the demo would show in its pygame window.&quot;&quot;&quot;
+    screen = pygame.display.set_mode((720, 720))
+    state = mdp.get_init_state()
+    _vis_init(screen, mdp, _draw_state, state, value=lambda s: values[s])
+    _draw_state(screen, mdp, state, policy=lambda s: q_acts[s],
+                value=lambda s: values[s], action_char_dict=ARROWS,
+                show_value=False, draw_statics=True)
+    pygame.display.flip()
+    pygame.image.save(screen, path)
+    pygame.quit()</code></pre>
+
+    <h3>1.2 The Gridworld (a)</h3>
+    <p>
+      We use a $4 \times 4$ gridworld with the goal in the top right corner $(4,
+      4)$, the lava right below it at $(4, 3)$, the start in the bottom left
+      corner $(1, 1)$, and a wall right above the start at $(1, 2)$. Figure 1
+      shows the result of VI with $\gamma = 0.95$, which takes 8 iterations. In
+      the picture, the green circle is the goal, the red cell is the lava, the
+      blue triangle is the start, and the dark cell is the wall. Every cell
+      shows its value and the action of the policy.
+    </p>
+
+    <figure>
+      <img
+        src="media/gridworld_a.png"
+        alt="4 by 4 gridworld with the values and the policy found by value iteration"
+      />
+      <figcaption>
+        Figure 1: The $4 \times 4$ gridworld after value iteration with $\gamma
+        = 0.95$.
+      </figcaption>
+    </figure>
+
+    <p>
+      Starting from $(1, 1)$, the policy goes right, up, up, up, right, right,
+      which is 6 moves. This is a shortest path to the goal, since the wall
+      blocks the way up from the start and the lava blocks the cell below the
+      goal, so the goal can only be entered from $(3, 4)$. The policy also stays
+      away from the lava: the cells in the right column point left, away from
+      it. The value of the start is about $0.2$.
+    </p>
+
+    <h3>1.3 Effect of the Discount Factor (b)(i)</h3>
+    <p>
+      We run VI with $\gamma = 0.9, 0.7, 0.1$ and $0.001$ and keep $\delta =
+      0.0001$ constant. Table 1 gives the number of iterations and the value of
+      the start, and whether the policy leads from the start to the goal. Figure
+      2 shows the four policies.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 1: Result of value iteration for different discount factors
+        ($\delta = 0.0001$)
+      </caption>
+      <thead>
+        <tr>
+          <th>$\gamma$</th>
+          <th>Iterations</th>
+          <th>Value of the start</th>
+          <th>Path from the start</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>0.95 (Figure 1)</td>
+          <td>8</td>
+          <td>0.20</td>
+          <td>goal, 6 moves (shortest)</td>
+        </tr>
+        <tr>
+          <td>0.9</td>
+          <td>7</td>
+          <td>0.08</td>
+          <td>goal, 6 moves (shortest)</td>
+        </tr>
+        <tr>
+          <td>0.7</td>
+          <td>6</td>
+          <td>$-0.14$</td>
+          <td>goal, 6 moves (shortest)</td>
+        </tr>
+        <tr>
+          <td>0.1</td>
+          <td>4</td>
+          <td>$-0.11$</td>
+          <td>does not leave the start</td>
+        </tr>
+        <tr>
+          <td>0.001</td>
+          <td>3</td>
+          <td>$-0.10$</td>
+          <td>does not leave the start</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img
+        src="media/gridworld_gammas.png"
+        alt="Policies and values for gamma equal to 0.9, 0.7, 0.1 and 0.001"
+      />
+      <figcaption>
+        Figure 2: Policies and values for $\gamma = 0.9, 0.7, 0.1$ and $0.001$.
+      </figcaption>
+    </figure>
+
+    <p>
+      For $\gamma = 0.9$ and $0.7$, the policy is the same as for $\gamma =
+      0.95$, a shortest path of 6 moves that avoids the lava, so only the values
+      change. They get lower as $\gamma$ decreases, and the value of the start
+      becomes negative for $\gamma = 0.7$, because the discounted reward of the
+      goal no longer makes up for the cost of the steps. For $\gamma = 0.1$ and
+      $0.001$, the policy does not take the shortest path to the goal. Only the
+      cells next to the goal have a clearly different value ($0.85$ for the cell
+      on the left of the goal at $\gamma = 0.001$), and the other cells have a
+      value close to $-0.1$, the cost of a step. The arrows of these cells are
+      almost arbitrary. For example, the action in the start cell is "left",
+      which does not move the agent at all. Near the lava the policy is still
+      sensible, since the cells next to it move away from it.
+    </p>
+    <p>
+      This is because $\gamma$ sets how far ahead the agent looks. The reward of
+      the goal reaches a state that is $k$ steps from it multiplied by
+      $\gamma^k$. For a large $\gamma$ the goal is still worth reaching from the
+      start, so VI propagates its value through the whole grid and the policy
+      follows the shortest path. For a small $\gamma$ the factor $\gamma^k$ is
+      so small after a few steps that the goal cannot be distinguished from the
+      cost of the steps, and VI has no reason to go toward it. Smaller values of
+      $\gamma$ also need fewer iterations (8, 7, 6, 4, 3), since the effect of
+      the later values on a state is multiplied by $\gamma$ at every backup, so
+      the changes die out faster.
+    </p>
+
+    <h3>1.4 Discount Factor 1 (b)(ii)</h3>
+    <p>
+      With $\gamma = 1$, VI converges after 8 iterations, well before the limit
+      of 500, to the same policy as before (a shortest path of 6 moves) with a
+      value of about $0.36$ for the start. The convergence guarantee of VI needs
+      $\gamma < 1$, so this happens for another reason. The task is episodic.
+      The goal and the lava are terminal states, every other step costs $0.1$,
+      and the optimal policy reaches a terminal state after a small number of
+      steps, so the sum of its rewards is finite. A policy that never reaches a
+      terminal state collects $-0.1$ at every step, so its value is $-\infty$
+      and it is never preferred. Once the number of iterations is larger than
+      the number of steps that the agent needs to reach the goal, the values
+      stop changing.
+    </p>
+    <p>
+      VI does not converge if the agent cannot reach a terminal state. To show
+      it, we use the gridworld of part (d), in which the start is closed in by
+      three walls, with $\gamma = 1$. The agent stays in the start cell and gets
+      $-0.1$ at every step, so $V_k(\text{start}) = -0.1k$ and the largest
+      change per iteration stays at $0.1$. In the demo, VI runs until the limit
+      of 500 iterations and the value of the start is $-50.0$. A positive reward
+      for every step would also prevent convergence for the same reason, since
+      the agent could collect it forever.
+    </p>
+
+    <h3>1.5 Convergence Threshold (c)</h3>
+    <p>
+      We run VI with $\gamma = 0.95$ constant and with $\delta = 1, 0.1, 0.01,
+      0.001$ and $0.0001$ (Table 2).
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 2: Number of iterations of value iteration for different values of
+        $\delta$ ($\gamma = 0.95$)
+      </caption>
+      <thead>
+        <tr>
+          <th>$\delta$</th>
+          <th>Iterations</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>1</td>
+        </tr>
+        <tr>
+          <td>0.1</td>
+          <td>4</td>
+        </tr>
+        <tr>
+          <td>0.01</td>
+          <td>6</td>
+        </tr>
+        <tr>
+          <td>0.001</td>
+          <td>7</td>
+        </tr>
+        <tr>
+          <td>0.0001</td>
+          <td>8</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      The number of iterations increases as $\delta$ decreases. VI stops as soon
+      as the largest change of a value in one iteration is at most $\delta$, so
+      a smaller $\delta$ is a stricter test and VI has to continue until the
+      values are closer to their final value. The Bellman backup is a
+      contraction with factor $\gamma$, so the error decreases geometrically,
+      and the number of iterations is of the order of
+      $\log(1/\delta)/\log(1/\gamma)$ in the worst case. This explains the slow,
+      logarithmic growth: for the last three thresholds, every factor $10$ adds
+      only one or two iterations. The worst-case estimate for $\delta = 0.0001$
+      is about 180 iterations, and we see 8, because the transitions are almost
+      deterministic, the terminal states stop the propagation, and the values
+      are updated in place. With $\delta = 1$, VI stops after the first
+      iteration, when only the values of the cells close to the goal and to the
+      lava are different from the cost of a step ($-0.1$), so the policy is
+      still very incomplete. A very large $\delta$ therefore gives a fast but
+      poor solution.
+    </p>
+
+    <h3>1.6 The Agent Cannot Reach the Goal (d)</h3>
+    <p>
+      We now use a $4 \times 4$ gridworld with the start at $(1, 1)$ and the
+      goal at $(4, 4)$. Walls are placed in the three cells around the start,
+      $(1, 2)$, $(2, 1)$ and $(2, 2)$, and there is no lava. All other
+      parameters are the defaults. Figure 3 shows the result, and VI needs 136
+      iterations.
+    </p>
+
+    <figure>
+      <img
+        src="media/gridworld_d.png"
+        alt="Gridworld in which the start cell is closed in by three walls"
+      />
+      <figcaption>
+        Figure 3: Gridworld in which the start is closed in by three walls.
+      </figcaption>
+    </figure>
+
+    <h4>1.6.1 Value of the States that Cannot Be Reached (i)</h4>
+    <p>
+      No, the value is not $0$ at the states that the agent cannot reach. The
+      cells outside the walls have values between $0.46$ and $0.89$, for example
+      $0.89$ for the cells next to the goal, and the policy of these cells leads
+      to the goal. VI does not look at the start location. It updates the value
+      of every state of the MDP, and the value of a state is what an agent would
+      get if it started in that state, even if the agent we care about can never
+      get there. The goal is terminal, so VI never updates its value.
+    </p>
+
+    <h4>1.6.2 Value of the Initial State (ii)</h4>
+    <p>
+      Yes, the value of the start converges, to $-2$ (the demo gives $-1.9981$,
+      because it stops when the change is smaller than $\delta$). To prove it,
+      we apply the Bellman backup to the start $s_0$. The two cells next to it
+      are walls and the other two directions lead out of the grid, so every
+      action, intended or after a slip, keeps the agent in $s_0$. Therefore
+      $P(s_0 \mid s_0, a) = 1$ for all actions, the reward is $-0.1$, and the
+      backup becomes $$V_k(s_0) = -0.1 + \gamma V_{k-1}(s_0)$$ With $V_0 = 0$,
+      applying it repeatedly gives $$V_k(s_0) = -0.1\left(1 + \gamma + \dots +
+      \gamma^{k-1}\right) = -0.1\,\frac{1 - \gamma^k}{1 - \gamma}$$ and since
+      $\gamma = 0.95 < 1$, $\gamma^k \to 0$, so $$\lim_{k \to \infty}V_k(s_0) =
+      \frac{-0.1}{1 - 0.95} = -2$$ The change in one iteration is $|V_k -
+      V_{k-1}| = 0.1\gamma^{k-1}$, which is at most $\delta = 0.0001$ when $k
+      \ge 136$, so VI stops after 136 iterations, as we observed, with
+      $V_{136}(s_0) = -2(1 - 0.95^{136}) = -1.9981$. The value that the demo
+      computes agrees with this formula for every iteration (the largest
+      difference is below $10^{-13}$).
+    </p>
+
+    <h3>1.7 Running Time for Different Sizes (e)</h3>
+    <p>
+      We run VI on square gridworlds of size $5 \times 5$ to $25 \times 25$,
+      with all the other parameters at their default values. The goal, the lava
+      and the wall therefore stay at $(3, 3)$, $(3, 2)$ and $(2, 2)$. The
+      function <code>time_sizes</code> measures the time of the complete run, as
+      the demo does, and also separately the time to build the transition model
+      and the time of the iterations. Table 3 gives the mean of three runs. The
+      times depend on the computer, and on the random sampling of the
+      transitions.
+    </p>
+
+    <pre><code>def time_sizes(sizes=(5, 10, 15, 20, 25), repeats=3):
+    &quot;&quot;&quot;Time VI for square grids. The run is split into building the transition
+    model (sampling the transition function) and the iterations themselves.&quot;&quot;&quot;
+    import statistics
+    rows = []
+    for size in sizes:
+        build, loop, iters = [], [], []
+        for _ in range(repeats):
+            vi = ValueIteration(part_e_mdp(size), max_iterations=500, delta=0.0001)
+            t0 = time.time()
+            vi._compute_matrix_from_trans_func()          # sampling of T(s&#x27; | s, a)
+            t1 = time.time()
+            n_iter, _, _, _ = vi.run_vi_histories()       # the VI iterations
+            t2 = time.time()
+            build.append(t1 - t0)
+            loop.append(t2 - t1)
+            iters.append(n_iter)
+        rows.append({&quot;size&quot;: size, &quot;states&quot;: vi.get_num_states(),
+                     &quot;iterations&quot;: statistics.median(iters),
+                     &quot;total&quot;: statistics.mean(b + l for b, l in zip(build, loop)),
+                     &quot;build&quot;: statistics.mean(build), &quot;loop&quot;: statistics.mean(loop)})
+    return rows</code></pre>
+
+    <table class="results">
+      <caption>
+        Table 3: Running time of value iteration for different grid sizes (mean
+        of 3 runs). The number of states is the number of cells without the wall
+      </caption>
+      <thead>
+        <tr>
+          <th>Grid</th>
+          <th>States $|S|$</th>
+          <th>Iterations</th>
+          <th>Total time (s)</th>
+          <th>Building the transition model (s)</th>
+          <th>Iterations of VI (s)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>$5 \times 5$</td>
+          <td>24</td>
+          <td>8</td>
+          <td>0.12</td>
+          <td>0.12</td>
+          <td>0.01</td>
+        </tr>
+        <tr>
+          <td>$10 \times 10$</td>
+          <td>99</td>
+          <td>13</td>
+          <td>0.52</td>
+          <td>0.48</td>
+          <td>0.04</td>
+        </tr>
+        <tr>
+          <td>$15 \times 15$</td>
+          <td>224</td>
+          <td>19</td>
+          <td>1.27</td>
+          <td>1.13</td>
+          <td>0.14</td>
+        </tr>
+        <tr>
+          <td>$20 \times 20$</td>
+          <td>399</td>
+          <td>29</td>
+          <td>2.50</td>
+          <td>2.12</td>
+          <td>0.39</td>
+        </tr>
+        <tr>
+          <td>$25 \times 25$</td>
+          <td>624</td>
+          <td>40</td>
+          <td>4.02</td>
+          <td>3.16</td>
+          <td>0.86</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h4>1.7.1 Relationship between the Number of States and the Time (i)</h4>
+    <p>
+      The total time increases roughly linearly with the number of states. From
+      24 to 624 states ($26$ times more), the time increases from $0.12$ s to
+      $4.02$ s ($33$ times more), and the time per state stays between $5$ and
+      $6.5$ ms. On a log-log scale the slope is about $1.07$. Most of the time
+      is spent building the transition model, for which the library samples the
+      transition function 1000 times for every state and action. This takes time
+      proportional to $|S||A|$ (slope $1.01$). The iterations of VI take less
+      time but grow faster, with a slope of about $1.5$, since the number of
+      iterations also grows (from 8 to 40) as the information from the goal has
+      to cross a larger grid. Its share of the total time increases from $5\%$
+      to $21\%$.
+    </p>
+
+    <h4>1.7.2 Time Complexity of One Iteration (ii)</h4>
+    <p>
+      One iteration computes $V_k[s]$ for every state $s$. For one state and one
+      action, the sum over $s'$ has $|S|$ terms, and each term $P(s' \mid s,
+      a)\left(R(s, a, s') + \gamma V_{k-1}[s']\right)$ takes constant time,
+      since $V_{k-1}[s']$ is obtained in constant time. One state and one action
+      therefore take $O(|S|)$. The maximum over the actions repeats this for all
+      $|A|$ actions, which takes $O(|S||A|)$ per state, and the loop over all
+      states gives $$|S| \cdot |A| \cdot |S| = O(|S|^2|A|)$$ for one iteration.
+    </p>
+
+    <h4>1.7.3 Comparison of the Two Answers (iii)</h4>
+    <p>
+      The answers are not the same. The complexity of (ii) is quadratic in $|S|$
+      for one iteration, while the measured total time of (i) is close to linear
+      in $|S|$. There are three reasons. First, $O(|S|^2|A|)$ is a worst case
+      for a transition function that can reach any state from any state. In a
+      gridworld, a state and an action lead to at most a few cells, and the
+      library only visits the next states with a nonzero probability, so one
+      iteration takes about $O(|S||A|)$. This agrees with the iterations of VI
+      in Table 3: the time of one iteration grows linearly with $|S|$ and the
+      number of iterations grows like $\sqrt{|S|}$, which gives the slope of
+      about $1.5$. Second, the total time also includes building the transition
+      model, which is not a part of the iteration in (ii) and is linear in
+      $|S|$. With 1000 samples per state and action, it is the largest part of
+      the time for these sizes. Third, big-O notation ignores constant factors
+      such as these 1000 samples. For much larger grids, the iterations would
+      become the main part of the time, and the total time would then grow
+      faster than linearly.
+    </p>
+
+    <h2>2. Problem 2: Q-learning in simple_rl</h2>
+    <p>
+      In this problem, the Q-learning demo of simple_rl is used to look at how
+      the parameters of Q-learning change the learning of the agent. We compare
+      value iteration and Q-learning, and then study the exploration rate
+      $\epsilon$, the learning rate $\alpha$, the way the agent explores, the
+      annealing of the parameters, and an agent that is closed in by walls.
+    </p>
+
+    <h3>2.1 The Q-learning Demo</h3>
+    <p>
+      The demo uses a $10 \times 10$ gridworld with walls, five lava cells, the
+      start at $(1, 1)$ and the goal at $(10, 8)$. The rewards and the slip
+      probability are the same as in Problem 1. A Q-learning agent does not know
+      the transition probabilities. It keeps an estimate $Q(s, a)$, initially
+      $0$, and after every step $(s, a, r, s')$ it updates $$Q(s, a) \leftarrow
+      (1 - \alpha)\,Q(s, a) + \alpha\left(r + \gamma\max_{a'}Q(s', a')\right)$$
+      with the learning rate $\alpha$. To choose an action, the default scheme
+      is $\epsilon$-greedy: with probability $\epsilon$ the agent takes a random
+      action (uniformly), and otherwise the action with the highest $Q(s, a)$.
+      The default values are $\epsilon = 0.1$, $\alpha = 0.2$ and $\gamma =
+      0.95$, and we change one parameter at a time.
+    </p>
+    <p>
+      The <code>agent</code> mode of the demo runs a Q-learning agent and a
+      random agent for 60 episodes of at most 200 steps and plots the cumulative
+      reward, that is, the sum of the rewards of all the episodes up to the
+      current one. The demo averages 5 independent runs. We use 30, so that the
+      differences between the settings are not hidden by randomness, and the
+      script <code>q_learning_gridworld.py</code> runs the same
+      <code>run_agents_on_mdp</code> function as the demo and draws the graphs.
+      In the graphs the line is the mean and the shaded band is the 95%
+      confidence interval of the mean. The slope of a curve is the average
+      reward per episode, so a curve that bends upward means that the agent is
+      learning. The tables give the cumulative reward after the 60 episodes and
+      the average reward per episode in the last 10 episodes.
+    </p>
+
+    <pre><code>def run_q_learning(mdp, epsilon=0.1, alpha=0.2, explore=&quot;uniform&quot;, anneal=False,
+                   instances=30, episodes=60, steps=200, seed=0):
+    &quot;&quot;&quot;Run a Q-learning agent and a random agent as in the `agent` mode of the demo.
+    Returns the reward of every episode, as arrays (instances x episodes).&quot;&quot;&quot;
+    random.seed(seed)
+    np.random.seed(seed)
+    q_agent = QLearningAgent(mdp.get_actions(), epsilon=epsilon, alpha=alpha,
+                             gamma=0.95, explore=explore, anneal=anneal)
+    random_agent = RandomAgent(actions=mdp.get_actions())
+    with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+        run_agents_on_mdp([random_agent, q_agent], mdp, instances=instances,
+                          episodes=episodes, steps=steps, open_plot=False,
+                          dir_for_plot=folder, success_reward=1)
+        out = {}
+        for path in glob.glob(os.path.join(folder, &quot;*&quot;, &quot;*.csv&quot;)):
+            name = os.path.basename(path)
+            rows = [[float(x) for x in r if x.strip()] for r in csv.reader(open(path)) if r]
+            out[&quot;random&quot; if name.startswith(&quot;Random&quot;) else &quot;q&quot;] = np.array(rows)
+    return out
+
+
+def plot_runs(runs, out, title):
+    &quot;&quot;&quot;Cumulative reward per episode (mean and 95% interval) for several runs.
+    runs: list of (label, rewards array); the random agent is the dashed line.&quot;&quot;&quot;
+    fig, ax = plt.subplots(figsize=(7.5, 4.8))
+    for label, rewards in runs:
+        cum = np.cumsum(rewards, axis=1)
+        mean = cum.mean(axis=0)
+        half = 1.96 * cum.std(axis=0, ddof=1) / np.sqrt(len(cum))
+        x = np.arange(1, cum.shape[1] + 1)
+        style = &quot;--&quot; if label == &quot;random agent&quot; else &quot;-&quot;
+        ax.plot(x, mean, style, label=label, color=&quot;gray&quot; if label == &quot;random agent&quot; else None)
+        ax.fill_between(x, mean - half, mean + half, alpha=0.15,
+                        color=&quot;gray&quot; if label == &quot;random agent&quot; else None)
+    ax.set_xlabel(&quot;episode&quot;)
+    ax.set_ylabel(&quot;cumulative reward&quot;)
+    ax.set_title(title)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=9)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)</code></pre>
+
+    <h3>2.2 Value Iteration and Q-learning on Gym Environments (a)</h3>
+    <p>
+      No, value iteration could not be used directly on environments such as
+      CartPole, MountainCar or the Atari games, for three reasons. First, VI
+      needs the model, that is, $P(s' \mid s, a)$ and $R(s, a, s')$, to compute
+      the sums of the Bellman backup. A Gym environment is a black box: it only
+      returns the next observation and the reward for the action that we send,
+      so we can sample transitions but we do not have the probabilities. Second,
+      VI updates the value of every state in every iteration, so it needs a
+      finite state space that can be listed and stored. The state of CartPole
+      and MountainCar is made of continuous numbers (4 and 2), so there are
+      infinitely many states, and the state of an Atari game is an image, which
+      gives a number of states that is far too large to list. Third, the cost of
+      one iteration, $O(|S|^2|A|)$ as we found in Problem 1, becomes impossible
+      for such $|S|$.
+    </p>
+    <p>
+      Q-learning is better suited because it is model-free. It learns from the
+      sampled transitions $(s, a, r, s')$ only, without $P$ and $R$, and it only
+      updates the state-action pairs that the agent visits, so its cost does not
+      depend on the size of the whole state space. It learns online while
+      interacting with the environment, and it can be combined with function
+      approximation, for example a neural network in place of the table of
+      $Q$-values, so that it can generalize to states that it has not seen. This
+      is what makes it usable on continuous and image states.
+    </p>
+
+    <h3>2.3 Exploration Rate $\epsilon$ (b)</h3>
+    <p>
+      We run the agent with $\epsilon = 0.01, 0.5$ and $0.99$ (Figure 4), and
+      with $\epsilon = 1$ and $\epsilon = 0$ for questions (i) and (ii) (Figure
+      5). Table 4 gives the numbers.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 4: Q-learning with different values of $\epsilon$ (30 runs, 60
+        episodes)
+      </caption>
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <th>Cumulative reward after 60 episodes</th>
+          <th>Average reward per episode, last 10 episodes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Random agent</td>
+          <td>&minus;600.7 &plusmn; 12.7</td>
+          <td>&minus;9.80</td>
+        </tr>
+        <tr>
+          <td>$\epsilon = 0$</td>
+          <td>&minus;496.2 &plusmn; 6.9</td>
+          <td>&minus;6.40</td>
+        </tr>
+        <tr>
+          <td>$\epsilon = 0.01$</td>
+          <td>&minus;496.2 &plusmn; 6.4</td>
+          <td>&minus;6.37</td>
+        </tr>
+        <tr>
+          <td>$\epsilon = 0.1$ (default)</td>
+          <td>&minus;474.6 &plusmn; 6.1</td>
+          <td>&minus;6.44</td>
+        </tr>
+        <tr>
+          <td>$\epsilon = 0.5$</td>
+          <td>&minus;361.4 &plusmn; 7.8</td>
+          <td>&minus;5.50</td>
+        </tr>
+        <tr>
+          <td>$\epsilon = 0.99$</td>
+          <td>&minus;567.2 &plusmn; 12.5</td>
+          <td>&minus;9.09</td>
+        </tr>
+        <tr>
+          <td>$\epsilon = 1$</td>
+          <td>&minus;587.7 &plusmn; 17.9</td>
+          <td>&minus;10.00</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img
+        src="media/q_epsilon.png"
+        alt="Cumulative reward of Q-learning with epsilon 0.01, 0.5 and 0.99 and of a random agent"
+      />
+      <figcaption>
+        Figure 4: Cumulative reward of Q-learning for $\epsilon = 0.01, 0.5$ and
+        $0.99$, compared with the random agent (dashed).
+      </figcaption>
+    </figure>
+
+    <p>
+      All the settings except the largest $\epsilon$ do better than the random
+      agent: their curves have a smaller slope than the straight line of the
+      random agent, which loses about $10$ per episode. The best value is
+      $\epsilon = 0.5$ (cumulative reward &minus;361), followed by the default
+      $0.1$ (&minus;475), and then the very small values $0.01$ and $0$
+      (&minus;496). For $\epsilon = 0.99$ the result (&minus;567) is close to
+      the random agent. Over only 60 episodes, a lot of exploration pays off
+      because the agent has to discover the route to the goal through the maze.
+      This ranking holds for this short training. Exploration costs reward once
+      the route is known, which is why a smaller $\epsilon$, or an $\epsilon$
+      that decreases (part (e)), is better in longer runs.
+    </p>
+
+    <h4>2.3.1 Exploration Rate 1 (i)</h4>
+    <p>
+      With $\epsilon = 1$ the agent always takes a random action, so it behaves
+      like the random agent, and its cumulative reward (&minus;588 &plusmn; 18)
+      is statistically the same as that of the random agent (&minus;601 &plusmn;
+      13). The agent still updates its $Q$-values, so it does learn, but it
+      never uses them to choose an action, so its reward does not improve.
+    </p>
+
+    <h4>2.3.2 Exploration Rate 0 (ii)</h4>
+    <p>
+      With $\epsilon = 0$ the agent never takes a random action, and always
+      follows the action that currently has the highest $Q$-value. This could
+      stop it from learning, because it never tries actions that look bad. In
+      this gridworld it still learns (&minus;496, better than the random agent),
+      almost as well as with $\epsilon = 0.01$. The reason is that all
+      $Q$-values start at $0$ and the rewards are almost always negative (a step
+      costs $0.1$ and the lava costs $1$), so an action that has been tried gets
+      a negative $Q$-value and the actions that have not been tried yet look
+      better. The greedy agent is therefore pushed to try every action once.
+      However, once all the actions of a state have been tried, it sticks to the
+      best one it has seen, even if a better one exists, and nothing makes it
+      explore again. This is why it ends up behind $\epsilon = 0.1$ and
+      $\epsilon = 0.5$.
+    </p>
+
+    <figure>
+      <img
+        src="media/q_epsilon_01.png"
+        alt="Cumulative reward of Q-learning with epsilon 0 and epsilon 1 and of a random agent"
+      />
+      <figcaption>
+        Figure 5: Cumulative reward of Q-learning for $\epsilon = 0$ and
+        $\epsilon = 1$, compared with the random agent (dashed).
+      </figcaption>
+    </figure>
+
+    <h3>2.4 Learning Rate $\alpha$ (c)</h3>
+    <p>
+      We run the agent with $\alpha = 0.01, 0.5$ and $0.99$ and the default
+      $\epsilon = 0.1$ (Figure 6 and Table 5).
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 5: Q-learning with different values of $\alpha$ (30 runs, 60
+        episodes)
+      </caption>
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <th>Cumulative reward after 60 episodes</th>
+          <th>Average reward per episode, last 10 episodes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Random agent</td>
+          <td>&minus;600.7 &plusmn; 12.7</td>
+          <td>&minus;9.80</td>
+        </tr>
+        <tr>
+          <td>$\alpha = 0.01$</td>
+          <td>&minus;720.3 &plusmn; 10.0</td>
+          <td>&minus;11.89</td>
+        </tr>
+        <tr>
+          <td>$\alpha = 0.2$ (default)</td>
+          <td>&minus;474.6 &plusmn; 6.1</td>
+          <td>&minus;6.44</td>
+        </tr>
+        <tr>
+          <td>$\alpha = 0.5$</td>
+          <td>&minus;364.9 &plusmn; 4.6</td>
+          <td>&minus;3.63</td>
+        </tr>
+        <tr>
+          <td>$\alpha = 0.99$</td>
+          <td>&minus;277.6 &plusmn; 4.0</td>
+          <td>&minus;1.96</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img
+        src="media/q_alpha.png"
+        alt="Cumulative reward of Q-learning with alpha 0.01, 0.5 and 0.99 and of a random agent"
+      />
+      <figcaption>
+        Figure 6: Cumulative reward of Q-learning for $\alpha = 0.01, 0.5$ and
+        $0.99$, compared with the random agent (dashed).
+      </figcaption>
+    </figure>
+
+    <p>
+      A larger learning rate gives a better result: the cumulative reward is
+      &minus;720, &minus;475, &minus;365 and &minus;278 for $\alpha = 0.01, 0.2,
+      0.5$ and $0.99$. The learning rate sets how much a new sample changes the
+      old estimate. With $\alpha = 0.01$ the $Q$-values hardly move in 60
+      episodes, so the agent has learned almost nothing, and it is even worse
+      than the random agent. Most likely, this is because its choices are driven
+      by $Q$-values that are almost equal, so it keeps repeating the same few
+      actions and many of its episodes last the full 200 steps (&minus;20 each),
+      while the random agent often ends an episode earlier by falling into lava.
+      With a large $\alpha$ the reward information of the goal and of the lava
+      spreads back along the path after a few visits. This works well here
+      because the gridworld is almost deterministic: the reward of a transition
+      is fixed and the slip probability is only $0.05$, so one sample is a good
+      estimate. In a noisier environment, a learning rate close to 1 would
+      follow every random sample and the $Q$-values would fluctuate, so a
+      smaller or decreasing $\alpha$ would be needed.
+    </p>
+
+    <h3>2.5 Exploration Scheme (d)</h3>
+    <p>
+      The demo can also use softmax exploration instead of the uniform
+      $\epsilon$-greedy scheme. The agent then chooses the action $a$ with the
+      probability $$P(a \mid s) = \frac{e^{Q(s, a)/\beta}}{\sum_{a'}e^{Q(s,
+      a')/\beta}}$$ with the temperature $\beta = 0.2$. Better actions are more
+      likely, but every action keeps a nonzero probability, and $\epsilon$ is
+      not used. Table 6 and Figure 7 compare it with the default scheme.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 6: Uniform ($\epsilon$-greedy) and softmax exploration (30 runs,
+        60 episodes)
+      </caption>
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <th>Cumulative reward after 60 episodes</th>
+          <th>Average reward per episode, last 10 episodes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Random agent</td>
+          <td>&minus;600.7 &plusmn; 12.7</td>
+          <td>&minus;9.80</td>
+        </tr>
+        <tr>
+          <td>Uniform ($\epsilon = 0.1$, default)</td>
+          <td>&minus;474.6 &plusmn; 6.1</td>
+          <td>&minus;6.44</td>
+        </tr>
+        <tr>
+          <td>Softmax ($\beta = 0.2$)</td>
+          <td>&minus;576.2 &plusmn; 8.1</td>
+          <td>&minus;9.66</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img
+        src="media/q_explore.png"
+        alt="Cumulative reward of Q-learning with uniform and softmax exploration and of a random agent"
+      />
+      <figcaption>
+        Figure 7: Cumulative reward with uniform and softmax exploration,
+        compared with the random agent (dashed).
+      </figcaption>
+    </figure>
+
+    <p>
+      Softmax exploration learns much more slowly than the default scheme. Its
+      cumulative reward (&minus;576) is close to the one of the random agent
+      (&minus;601), while the default scheme reaches &minus;475. At the start
+      all the $Q$-values are close to $0$, so the probabilities are almost
+      uniform. The $Q$-values also differ by little compared with $\beta$: a
+      difference of one step cost ($0.1$) only multiplies the probability by
+      $e^{0.5} \approx 1.6$. The agent therefore keeps acting almost randomly
+      for a long time, and even later it never takes the best action with
+      certainty. The $\epsilon$-greedy agent takes the best known action in 90%
+      of the steps. The learning of the agent itself is the same in both cases
+      (the same update rule). In both cases the agent learns from the rewards
+      that it collects: the values of the goal and of the lava spread back to
+      the states that lead to them, and the greedy actions lead more often to
+      the goal. This shows in the slope of the curve, which is smaller than the
+      constant slope of the random agent (about &minus;6.4 against &minus;9.8
+      per episode over the last 10 episodes of the default agent).
+    </p>
+
+    <h3>2.6 Annealing (e)</h3>
+    <p>
+      With annealing, the learning rate and the exploration rate decrease while
+      the agent runs. In the code, both are divided by $1 + \frac{n}{1000}\cdot
+      \frac{e + 1}{2000}$, where $n$ is the number of steps and $e$ the number
+      of episodes so far. The parameters are large at the start, so the agent
+      explores and learns quickly, and become small later, so that the
+      $Q$-values settle down (a small $\alpha$ averages out the randomness of
+      the slips) and the agent follows what it has learned instead of acting
+      randomly (a small $\epsilon$). After 60 episodes of 200 steps the divisor
+      is at most $1.37$, so the effect is small in the graphs of the previous
+      sections. After the 500 episodes of the learning mode of the visualizer it
+      is at most $26$, which gives at the end at most $\alpha = 0.008$ and
+      $\epsilon = 0.004$ (the real values are higher if the episodes end before
+      200 steps).
+    </p>
+    <p>
+      To see the effect we run the agent for 500 episodes, as in the learning
+      mode, with and without annealing, and average 30 runs (Table 7). During
+      the first 50 episodes the two agents are equal. In the last 50 episodes,
+      the annealed agent has a higher reward (&minus;1.19 against &minus;1.40
+      per episode, a difference of $0.21 \pm 0.02$). Without annealing, the
+      agent keeps taking a random action in 10% of its steps, even after it has
+      found a good route, and this costs reward. With annealing, it follows its
+      route in the late episodes, with only the slips of the environment as
+      deviations.
+    </p>
+
+    <table class="results">
+      <caption>
+        Table 7: Average reward per episode in a run of 500 episodes, with and
+        without annealing (30 runs)
+      </caption>
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <th>First 50 episodes</th>
+          <th>Last 50 episodes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Without annealing</td>
+          <td>&minus;8.27</td>
+          <td>&minus;1.40 &plusmn; 0.02</td>
+        </tr>
+        <tr>
+          <td>With annealing</td>
+          <td>&minus;8.39</td>
+          <td>&minus;1.19 &plusmn; 0.01</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>2.7 Agent Closed in by Walls (f)</h3>
+    <p>
+      We now add walls so that the start $(1, 1)$ is closed in. The cell $(2,
+      1)$ is already a wall in the default maze, so we add $(1, 2)$ and $(2,
+      2)$. Figure 8 shows the cumulative reward.
+    </p>
+
+    <figure>
+      <img
+        src="media/q_walled.png"
+        alt="Cumulative reward of Q-learning and of a random agent when the start cell is closed in by walls"
+      />
+      <figcaption>
+        Figure 8: Cumulative reward when the start is closed in by walls. The
+        two curves are identical.
+      </figcaption>
+    </figure>
+
+    <p>
+      Both agents get exactly the same cumulative reward, $-1200$, with no
+      variation between the runs. Each episode lasts the 200 steps and each step
+      costs $0.1$, which gives $-20$ per episode and $-1200$ after 60 episodes,
+      so the curve is a straight line and the Q-learning agent is not better
+      than the random agent. The agent cannot move, so no action leads to a
+      different reward and there is nothing to learn. Its $Q$-values do change,
+      but all the four actions keep the agent in the same cell, so each $Q(s_0,
+      a)$ is driven toward the same fixed point of $Q = -0.1 + \gamma Q$, which
+      is $\frac{-0.1}{1 - 0.95} = -2$, the same value as in part (d) of Problem
+      1. No action is better than another, so the policy cannot improve the
+      reward.
+    </p>
+  </body>
+</html>
